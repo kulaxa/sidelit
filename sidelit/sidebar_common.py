@@ -534,7 +534,8 @@ def tab_info(tab: dict, item: dict | None = None) -> dict:
     line under the header only when there is nothing else to say (`sub`: empty, closed); an open
     one with no Claude has its icons there instead (`apps_below`), so it is as tall as an empty
     one. Its folder (`path`) heads its menu; a closed one says on hover how to reopen it (`tip`).
-    With notes, a line at its foot says what is next in them (`notes`, notes.summary)."""
+    With notes, its foot shows their title and what is next in them (`notes_title`, `notes`,
+    notes.summary)."""
     claudes = tab.get("claudes") or []
     c = claudes[0] if claudes else None
     closed = tab.get("space") is None
@@ -553,7 +554,7 @@ def tab_info(tab: dict, item: dict | None = None) -> dict:
         sub = "" if boxes or apps else "empty"
         cwd = tab.get("cwd") or (c or {}).get("cwd")
         tip = "Closed: click to reopen it" if closed else ""
-    notes_line, notes_tip = notes.summary(tab.get("notes") or "") if not item else ("", "")
+    notes_title, notes_line, notes_tip = notes.summary(tab.get("notes") or "") if not item else ("", "", "")
     if closed:  # the title stays the title; the line under it says so
         n = len(tab.get("missing") or [])
         sub = " · ".join(filter(None, ("closed", f"{n} window{'s' if n != 1 else ''} to reopen" if n else None)))
@@ -561,7 +562,7 @@ def tab_info(tab: dict, item: dict | None = None) -> dict:
             "item": bool(item), "session_id": (c or {}).get("session") if len(claudes) == 1 else None,
             "path": home_path(cwd), "closed": closed, "boxes": boxes, "apps": apps, "tip": tip,
             "head": not item and (not closed or bool(tab.get("name")) or not boxes),
-            "notes": notes_line, "notes_tip": notes_tip,
+            "notes": notes_line, "notes_title": notes_title, "notes_tip": notes_tip,
             "notes_todo": bool(notes_line) and notes.todos(tab.get("notes") or "")[0] > 0,
             "apps_below": not item and not closed and not boxes}
 

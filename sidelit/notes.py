@@ -32,21 +32,31 @@ def plain(line: str) -> str:
     return re.sub(r"\*\*|__|`", "", line).strip()
 
 
-def summary(text: str) -> tuple[str, str]:
-    """What a card shows of its notes: (the line, its tooltip). The first open to-do and how
-    many more there are; with none open, the first line of the notes. ("", "") for none."""
+def title(text: str) -> str:
+    """The notes' title: their first line, a heading or plain text ("TODO 30.11"); none when
+    they start with a list."""
+    first = next((x for x in (text or "").splitlines() if x.strip()), "")
+    return "" if not first or TODO.match(first) or BULLET.match(first) else plain(first)
+
+
+def summary(text: str) -> tuple[str, str, str]:
+    """What a card shows of its notes: (their title, the line under it, the tooltip). The line
+    is the first open to-do and how many more there are; with none open, the first line after
+    the title (the title alone when that is all). ("", "", "") for none."""
     lines = (text or "").splitlines()
     if not any(line.strip() for line in lines):
-        return "", ""
+        return "", "", ""
+    head = title(text)
     left, done = todos(text)
     if left:
         first = next(plain(m.group(4)) for m in map(TODO.match, lines) if m and m.group(2) == " ")
         line = f"{first or 'to-do'}" + (f"  +{left - 1}" if left > 1 else "")
         tip = f"{left} to do, {done} done" if done else f"{left} to do"
     else:
-        line = next(plain(x) for x in lines if plain(x)) if any(plain(x) for x in lines) else "Notes"
+        rest = [plain(x) for x in lines if plain(x)][1 if head else 0:]
+        line = rest[0] if rest else ("" if head else "Notes")
         tip = f"all {done} done" if done else ""
-    return line, "Notes" + (f": {tip}" if tip else "") + " · click to open"
+    return head, line, "Notes" + (f": {tip}" if tip else "") + " · click to open"
 
 
 def toggle(line: str) -> str | None:

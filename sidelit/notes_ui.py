@@ -97,7 +97,13 @@ class NotesWindow:
     def _style(self):
         start, end = self.buf.get_bounds()
         self.buf.remove_all_tags(start, end)
-        for n, line in enumerate(self.text().split("\n")):
+        text = self.text()
+        lines = text.split("\n")
+        if notes.title(text):  # (a plain first line is the title the card shows: it looks like one)
+            n = next(i for i, x in enumerate(lines) if x.strip())
+            if not notes.HEADING.match(lines[n]):
+                self.buf.apply_tag_by_name("h2", self._at(n, 0), self._at(n, len(lines[n])))
+        for n, line in enumerate(lines):
             for a, b, tag in notes.spans(line):
                 self.buf.apply_tag_by_name(tag, self._at(n, a), self._at(n, b))
 

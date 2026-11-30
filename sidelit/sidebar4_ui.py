@@ -135,6 +135,8 @@ button.cw-notes {{ padding: 3px 6px; margin-top: 4px; min-height: 0; border: non
 button.cw-notes:hover {{ background-color: rgba(255,255,255,0.08); }}
 .cw-notes-text {{ color: rgba(235,235,245,0.55); font-size: 12px; }}
 .cw-notes-mark {{ color: #ff9f0a; font-size: 12px; opacity: 0.8; }}
+.cw-notes-title {{ color: rgba(235,235,245,0.75); font-size: 12px; font-weight: 600; }}
+button.cw-notes:hover .cw-notes-title {{ color: #ffffff; }}
 button.cw-notes:hover .cw-notes-text {{ color: rgba(255,255,255,0.9); }}
 .cw-head-apps {{ padding: 0; min-height: 0; }}
 .cw-under-apps {{ padding: 0 2px 4px; }}
@@ -1765,7 +1767,13 @@ class Sidebar(Gtk.Window, SidebarLogic):
         w.cw_notes_mark = label("", "cw-notes-mark")
         row.append(w.cw_notes_mark)
         row.append(w.cw_notes_text)
-        w.cw_notes = Gtk.Button(child=row)
+        w.cw_notes_title = label("", "cw-notes-title")
+        w.cw_notes_title.set_ellipsize(Pango.EllipsizeMode.END)
+        w.cw_notes_row = row
+        both = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        both.append(w.cw_notes_title)
+        both.append(row)
+        w.cw_notes = Gtk.Button(child=both)
         w.cw_notes.set_has_frame(False)
         w.cw_notes.set_focus_on_click(False)
         w.cw_notes.add_css_class("cw-notes")
@@ -1774,7 +1782,11 @@ class Sidebar(Gtk.Window, SidebarLogic):
 
     @staticmethod
     def _update_notes(w, info: dict):
-        w.cw_notes.set_visible(bool(info["notes"]))
+        w.cw_notes.set_visible(bool(info["notes"] or info["notes_title"]))
+        w.cw_notes_title.set_visible(bool(info["notes_title"]))
+        w.cw_notes_row.set_visible(bool(info["notes"]))
+        if w.cw_notes_title.get_text() != info["notes_title"]:
+            w.cw_notes_title.set_text(info["notes_title"])
         if w.cw_notes_text.get_text() != info["notes"]:
             w.cw_notes_text.set_text(info["notes"])
         w.cw_notes_mark.set_text("☐" if info["notes_todo"] else "✎")

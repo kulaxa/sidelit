@@ -126,6 +126,7 @@ button.cw-notes {{ padding: 3px 6px; margin-top: 4px; min-height: 0; border: non
 button.cw-notes:hover {{ background-color: rgba(255,255,255,0.08); }}
 .cw-notes-text {{ color: rgba(235,235,245,0.55); font-size: 12px; }}
 .cw-notes-mark {{ color: #ff9f0a; font-size: 12px; }}
+.cw-notes-title {{ color: rgba(235,235,245,0.75); font-size: 12px; font-weight: bold; }}
 .cw-head-apps {{ padding: 0; min-height: 0; }}
 .cw-under-apps {{ padding: 0 2px 4px; }}
 .cw-app {{ border-radius: 6px; padding: 2px 3px; opacity: 0.45; -gtk-icon-effect: dim; }}
@@ -1494,8 +1495,15 @@ class Sidebar(Gtk.Window, SidebarLogic):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         row.pack_start(w.cw_notes_mark, False, False, 0)
         row.pack_start(w.cw_notes_text, True, True, 0)
+        w.cw_notes_title = Gtk.Label(label="", xalign=0)
+        w.cw_notes_title.set_ellipsize(Pango.EllipsizeMode.END)
+        w.cw_notes_title.get_style_context().add_class("cw-notes-title")
+        w.cw_notes_row = row
+        both = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        both.pack_start(w.cw_notes_title, False, False, 0)
+        both.pack_start(row, False, False, 0)
         w.cw_notes = Gtk.Button()
-        w.cw_notes.add(row)
+        w.cw_notes.add(both)
         w.cw_notes.set_relief(Gtk.ReliefStyle.NONE)
         w.cw_notes.set_focus_on_click(False)
         w.cw_notes.get_style_context().add_class("cw-notes")
@@ -1504,11 +1512,18 @@ class Sidebar(Gtk.Window, SidebarLogic):
 
     @staticmethod
     def _update_notes(w, info: dict):
-        w.cw_notes.set_no_show_all(not info["notes"])
-        if info["notes"]:
+        shown = bool(info["notes"] or info["notes_title"])
+        w.cw_notes.set_no_show_all(not shown)
+        w.cw_notes_title.set_no_show_all(not info["notes_title"])
+        w.cw_notes_row.set_no_show_all(not info["notes"])
+        if shown:
             w.cw_notes.show_all()
         else:
             w.cw_notes.hide()
+        w.cw_notes_title.set_visible(bool(info["notes_title"]))
+        w.cw_notes_row.set_visible(bool(info["notes"]))
+        if w.cw_notes_title.get_text() != info["notes_title"]:
+            w.cw_notes_title.set_text(info["notes_title"])
         if w.cw_notes_text.get_text() != info["notes"]:
             w.cw_notes_text.set_text(info["notes"])
         w.cw_notes_mark.set_text("☐" if info["notes_todo"] else "✎")
