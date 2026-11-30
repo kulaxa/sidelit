@@ -830,6 +830,7 @@ class Daemon:
                 "key": f"w:{lw.id}" if lw else f"s:{space.index}", "ws": lw.id if lw else None,
                 "space": space.index, "active": space.active, "pinned": space.pinned,
                 "name": lw.name if lw else "", "cwd": lw.cwd if lw else "", "item": self._item_of(lw),
+                "notes": lw.notes if lw else "",
                 "shortcut": self.ws.shortcut_label(ws_obj, total) if ws_obj is not None else "",
                 "claudes": self._claudes_on(obs, wins, now),
                 "windows": [{"id": w.id, "app": w.app, "title": w.title, "slot": e.bind.get(w.id),
@@ -842,7 +843,8 @@ class Daemon:
             if lw.id in e.primary:
                 continue
             tabs.append({"key": f"w:{lw.id}", "ws": lw.id, "space": None, "active": False, "pinned": True,
-                         "name": lw.name, "cwd": lw.cwd, "item": self._item_of(lw), "shortcut": "", "claudes": [],
+                         "name": lw.name, "cwd": lw.cwd, "item": self._item_of(lw), "notes": lw.notes,
+                         "shortcut": "", "claudes": [],
                          "windows": [],
                          "missing": [{"slot": s.id, "what": ad.adapter_of(s).describe(s), "app": s.app}
                                      for s in lw.slots],
@@ -1368,6 +1370,16 @@ class Daemon:
             return False
         self.engine.rename(lw.id, (params.get("name") or "").strip())
         return True
+
+    def cmd_notes(self, params):
+        """A workspace's notes, written from the sidebar's notes window; the first keeps a
+        workspace that was not kept yet. Answers its id, which the window names it by from then."""
+        text = str(params.get("text") or "")
+        lw, _ = self._lw_for(params, register=bool(text.strip()))
+        if lw is None:
+            return None
+        self.engine.set_notes(lw.id, text if text.strip() else "")
+        return lw.id
 
     def cmd_reorder(self, params):
         """Drag a tab: put workspace `space` before/after `other`."""

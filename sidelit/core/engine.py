@@ -1563,6 +1563,7 @@ class Engine:
         lw = self.create_workspace(now, name=snap.name, cwd=snap.cwd)
         if lw is None:
             raise RuntimeError("could not create a pinned workspace")
+        lw.notes = snap.notes
         self.layout.take_from_history(entry_id)
         for old in snap.slots:
             if old.session and old.session in live:
@@ -1583,6 +1584,12 @@ class Engine:
         lw = self.layout.ws(ws_id)
         if lw is not None and lw.name != name:
             lw.name = name
+            self._mark()
+
+    def set_notes(self, ws_id: str, notes: str):
+        lw = self.layout.ws(ws_id)
+        if lw is not None and lw.notes != notes:
+            lw.notes = notes
             self._mark()
 
     def reorder(self, ws_id: str, other_id: str, before: bool):

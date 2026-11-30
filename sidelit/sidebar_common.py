@@ -24,7 +24,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from sidelit import agents, config, gnome, launch, sources, tray, version as local_version
+from sidelit import agents, config, gnome, launch, notes, sources, tray, version as local_version
 from sidelit.procs import load_json, login_shell
 from sidelit.tabstate import Attention, note
 
@@ -533,7 +533,9 @@ def tab_info(tab: dict, item: dict | None = None) -> dict:
     has no Claude, else its first Claude's title says what it was about (`title` either way). A
     line under the header only when there is nothing else to say (`sub`: empty, closed); an open
     one with no Claude has its icons there instead (`apps_below`), so it is as tall as an empty
-    one. Its folder (`path`) heads its menu; a closed one says on hover how to reopen it (`tip`)."""
+    one. Its folder (`path`) heads its menu; a closed one says on hover how to reopen it (`tip`).
+    With notes, its foot shows their title and what is next in them (`notes_title`, `notes`,
+    notes.summary)."""
     claudes = tab.get("claudes") or []
     c = claudes[0] if claudes else None
     closed = tab.get("space") is None
@@ -552,6 +554,7 @@ def tab_info(tab: dict, item: dict | None = None) -> dict:
         sub = "" if boxes or apps else "empty"
         cwd = tab.get("cwd") or (c or {}).get("cwd")
         tip = "Closed: click to reopen it" if closed else ""
+    notes_title, notes_line, notes_tip = notes.summary(tab.get("notes") or "") if not item else ("", "", "")
     if closed:  # the title stays the title; the line under it says so
         n = len(tab.get("missing") or [])
         sub = " · ".join(filter(None, ("closed", f"{n} window{'s' if n != 1 else ''} to reopen" if n else None)))
@@ -559,7 +562,15 @@ def tab_info(tab: dict, item: dict | None = None) -> dict:
             "item": bool(item), "session_id": (c or {}).get("session") if len(claudes) == 1 else None,
             "path": home_path(cwd), "closed": closed, "boxes": boxes, "apps": apps, "tip": tip,
             "head": not item and (not closed or bool(tab.get("name")) or not boxes),
+            "notes": notes_line, "notes_title": notes_title, "notes_tip": notes_tip,
+            "notes_mark": notes_mark(tab.get("notes") or ""),
             "apps_below": not item and not closed and not boxes}
+
+
+def notes_mark(text: str) -> str:
+    """The mark before a card's notes line: to-dos open, all done, or notes without to-dos."""
+    left, done = notes.todos(text)
+    return "☐" if left else "☑" if done else "✎"
 
 
 def tab_classes(tab: dict, info: dict, attention: bool) -> list[tuple[str, bool]]:
@@ -589,6 +600,7 @@ def tab_snapshot(rows) -> list[tuple]:
     """What a redraw depends on: an unchanged snapshot needs none."""
     return [(t["key"], t.get("space"), t.get("active"), i["title"], i["sub"], i["session_id"], att,
              i["has_claude"], i["path"], i["state"], i["cls"], t.get("shortcut"), i["tip"], i["head"], i["apps_below"],
+             t.get("notes") or "",  # (the card's line, and what its notes window opens with)
              tuple((b["key"], b["title"], b["sub"], b["cls"], b["calls"], b["subagents"]) for b in i["boxes"]),
              tuple((a["key"], a["title"], a["missing"], a["tabs"], a["unread"]) for a in i["apps"]))
             for t, i, att in rows]
@@ -661,6 +673,8 @@ class SidebarLogic:
         self._bound: set[tuple] = set()      # the items with a workspace of their own, as the group shows
         self._asked: set[tuple] = set()      # items whose workspace was asked for on their own
         self._hidden = config.HIDDEN_MARKER.exists()  # (hidden before this process: a restart)
+        self._notes_open: list[dict] = []    # the notes windows open: {"ws", "space", "window"}
+        self._notes_written: dict[str, str] = {}  # "ws id" or "s:<space>" -> what we last sent it
         self.tray = None
 
     def _start_timers(self):
@@ -687,17 +701,21 @@ class SidebarLogic:
         self.state = state
         self.render()
 
-    def send(self, method: str, _tries: int = 16, _then=None, **params):
+    def send(self, method: str, _tries: int = 16, _then=None, _answer=None, **params):
         """A command to the daemon; errors come back as a dialog, `_then()` follows one that
-        went through. While the daemon is being restarted (systemd brings it back within
-        seconds) the command waits for it."""
+        went through (`_answer(result)` with what it answered). While the daemon is being
+        restarted (systemd brings it back within seconds) the command waits for it."""
         def done(result, error):
             if error == "the daemon is not running" and _tries > 1:
-                GLib.timeout_add(500, lambda: self.send(method, _tries=_tries - 1, _then=_then, **params) and False)
+                GLib.timeout_add(500, lambda: self.send(method, _tries=_tries - 1, _then=_then, _answer=_answer,
+                                                        **params) and False)
             elif error:
                 self._error(f"{method}: {error}")
-            elif _then is not None:
-                _then()
+            else:
+                if _then is not None:
+                    _then()
+                if _answer is not None:
+                    _answer(result)
         self.daemon.request(method, done, **params)
 
     # ---- screens --------------------------------------------------------------------------
@@ -1078,6 +1096,7 @@ class SidebarLogic:
         moves = self.move_menu(tab, (box or {}).get("window"), cwd)
         if moves:
             items.append(("Move this terminal to", moves))
+        items.append(("Notes…", lambda: self.open_notes(tab)))
         items.append(("Rename…", lambda: self.rename_dialog(tab)))
         if info["boxes"] or info["apps"]:
             items.append(("Save as template…", lambda: self.template_dialog(tab)))
@@ -1242,6 +1261,32 @@ class SidebarLogic:
 
     EDITOR_HINT = ("'+' offers it: with a folder, as a place of its own; without one, it opens in the "
                    "project you click.")
+
+    def open_notes(self, tab: dict):
+        """A workspace's notes window (notes_ui.py), one per workspace: an open one comes to
+        the front. What you type goes to the daemon after each pause; a workspace it did not
+        keep yet is kept from the first note, and the window names it by its id from then."""
+        for ed in self._notes_open:
+            if (ed["ws"] and ed["ws"] == tab.get("ws")) or (not ed["ws"] and ed["space"] == tab.get("space")):
+                ed["window"].present()
+                return
+        from sidelit.notes_ui import NotesWindow  # (with the GTK this sidebar loaded)
+        ed = {"ws": tab.get("ws"), "space": tab.get("space")}
+
+        def save(text: str):
+            where = {"ws": ed["ws"]} if ed["ws"] else {"space": ed["space"]}
+            self._notes_written[ed["ws"] or f"s:{ed['space']}"] = text
+
+            def kept(ws):
+                if ws and not ed["ws"]:
+                    ed["ws"] = ws
+                    self._notes_written[ws] = text
+            self.send("notes", text=text, _answer=kept, **where)
+        # (what we sent last, should the daemon's answer not be back yet: closed and opened again at once)
+        text = self._notes_written.get(tab.get("ws") or f"s:{tab.get('space')}", tab.get("notes") or "")
+        ed["window"] = NotesWindow(tab_info(tab)["title"], text, save, lambda: self._notes_open.remove(ed))
+        self._notes_open.append(ed)
+        ed["window"].present()
 
     def on_tab_clicked(self, tab: dict):
         self._attention.seen(tab["key"])

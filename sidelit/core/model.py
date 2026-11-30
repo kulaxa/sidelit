@@ -146,11 +146,14 @@ class Workspace:
     # the other source's item (sources.py) this workspace was opened for: its tab is drawn from it
     source: str = ""                                # the source's key (its config file's name)
     item: str = ""                                  # the item's id in that source's feed
+    notes: str = ""                                 # your notes on it, Markdown (notes.py)
 
     def to_json(self) -> dict:
         d = {"id": self.id, "ids": list(self.ids)}
         if self.name:
             d["name"] = self.name
+        if self.notes:
+            d["notes"] = self.notes
         if self.cwd:
             d["cwd"] = self.cwd
         if self.source:
@@ -164,7 +167,7 @@ class Workspace:
         return cls(id=str(d["id"]), ids=[str(i) for i in d.get("ids") or []], name=str(d.get("name") or ""),
                    cwd=str(d.get("cwd") or ""), slots=[Slot.from_json(s) for s in d.get("slots") or []],
                    created=float(d.get("created") or 0), source=str(d.get("source") or ""),
-                   item=str(d.get("item") or ""))
+                   item=str(d.get("item") or ""), notes=str(d.get("notes") or ""))
 
     @property
     def claude(self) -> Slot | None:
