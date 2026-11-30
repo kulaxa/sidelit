@@ -593,6 +593,7 @@ def tab_snapshot(rows) -> list[tuple]:
     """What a redraw depends on: an unchanged snapshot needs none."""
     return [(t["key"], t.get("space"), t.get("active"), i["title"], i["sub"], i["session_id"], att,
              i["has_claude"], i["path"], i["state"], i["cls"], t.get("shortcut"), i["tip"], i["head"], i["apps_below"],
+             t.get("notes") or "",  # (the card's line, and what its notes window opens with)
              tuple((b["key"], b["title"], b["sub"], b["cls"], b["calls"], b["subagents"]) for b in i["boxes"]),
              tuple((a["key"], a["title"], a["missing"], a["tabs"], a["unread"]) for a in i["apps"]))
             for t, i, att in rows]
@@ -666,6 +667,7 @@ class SidebarLogic:
         self._asked: set[tuple] = set()      # items whose workspace was asked for on their own
         self._hidden = config.HIDDEN_MARKER.exists()  # (hidden before this process: a restart)
         self._notes_open: list[dict] = []    # the notes windows open: {"ws", "space", "window"}
+        self._notes_written: dict[str, str] = {}  # "ws id" or "s:<space>" -> what we last sent it
         self.tray = None
 
     def _start_timers(self):
@@ -1266,9 +1268,16 @@ class SidebarLogic:
 
         def save(text: str):
             where = {"ws": ed["ws"]} if ed["ws"] else {"space": ed["space"]}
-            self.send("notes", text=text, _answer=lambda ws: ws and ed.update(ws=ws), **where)
-        ed["window"] = NotesWindow(tab_info(tab)["title"], tab.get("notes") or "", save,
-                                   lambda: self._notes_open.remove(ed))
+            self._notes_written[ed["ws"] or f"s:{ed['space']}"] = text
+
+            def kept(ws):
+                if ws and not ed["ws"]:
+                    ed["ws"] = ws
+                    self._notes_written[ws] = text
+            self.send("notes", text=text, _answer=kept, **where)
+        # (what we sent last, should the daemon's answer not be back yet: closed and opened again at once)
+        text = self._notes_written.get(tab.get("ws") or f"s:{tab.get('space')}", tab.get("notes") or "")
+        ed["window"] = NotesWindow(tab_info(tab)["title"], text, save, lambda: self._notes_open.remove(ed))
         self._notes_open.append(ed)
         ed["window"].present()
 

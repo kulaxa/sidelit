@@ -121,6 +121,12 @@ class NotesOnTheCard(unittest.TestCase):
         self.assertTrue(info["notes_todo"])
         self.assertEqual(sidebar_common.tab_info({"space": 1})["notes"], "")
 
+    def test_a_change_in_the_notes_alone_redraws_the_card(self):
+        tab = {"key": "w:w1", "space": 1, "ws": "w1", "notes": "- [ ] a"}
+        rows = lambda t: [(t, sidebar_common.tab_info(t), False)]  # noqa: E731
+        self.assertNotEqual(sidebar_common.tab_snapshot(rows(tab)),
+                            sidebar_common.tab_snapshot(rows({**tab, "notes": "- [x] a"})))
+
     def test_the_menu_opens_them(self):
         class Fake(sidebar_common.SidebarLogic):
             def __init__(self):
