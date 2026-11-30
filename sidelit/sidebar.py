@@ -121,6 +121,11 @@ scrollbar slider {{ background-color: rgba(255,255,255,0.18); border-radius: 4px
 .cw-card-name {{ color: rgba(235,235,245,0.45); font-size: 12px; font-weight: 600; }}
 .cw-card-note {{ color: rgba(235,235,245,0.45); font-size: 12px; padding: 0 6px 4px; min-height: 18px; }}
 .cw-apps {{ padding: 5px 4px 0; min-height: 18px; }}
+button.cw-notes {{ padding: 3px 6px; margin-top: 4px; min-height: 0; border: none; background: none; box-shadow: none;
+  border-radius: 8px; }}
+button.cw-notes:hover {{ background-color: rgba(255,255,255,0.08); }}
+.cw-notes-text {{ color: rgba(235,235,245,0.55); font-size: 12px; }}
+.cw-notes-mark {{ color: #ff9f0a; font-size: 12px; }}
 .cw-head-apps {{ padding: 0; min-height: 0; }}
 .cw-under-apps {{ padding: 0 2px 4px; }}
 .cw-app {{ border-radius: 6px; padding: 2px 3px; opacity: 0.45; -gtk-icon-effect: dim; }}
@@ -1377,6 +1382,7 @@ class Sidebar(Gtk.Window, SidebarLogic):
                 self._update_box(bw, box)
             for hit, app in zip(w.cw_apps, info["apps"]):
                 self._update_app(hit, app)
+            self._update_notes(w, info)
             return
         if w.cw_title.get_text() != info["title"]:
             w.cw_title.set_text(info["title"])
@@ -1474,7 +1480,39 @@ class Sidebar(Gtk.Window, SidebarLogic):
             card.pack_start(apps, False, False, 0)
         w.cw_note, w.cw_below = note, info["apps_below"]
         w.cw_box_keys, w.cw_app_keys = [b["key"] for b in info["boxes"]], [a["key"] for a in info["apps"]]
+        card.pack_start(self._notes_line(w), False, False, 0)
+        self._update_notes(w, info)
         return card
+
+    def _notes_line(self, w) -> Gtk.Button:
+        """The card's foot, when its workspace has notes: what is next in them; a click opens them."""
+        w.cw_notes_mark = Gtk.Label(label="")
+        w.cw_notes_mark.get_style_context().add_class("cw-notes-mark")
+        w.cw_notes_text = Gtk.Label(label="", xalign=0)
+        w.cw_notes_text.set_ellipsize(Pango.EllipsizeMode.END)
+        w.cw_notes_text.get_style_context().add_class("cw-notes-text")
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        row.pack_start(w.cw_notes_mark, False, False, 0)
+        row.pack_start(w.cw_notes_text, True, True, 0)
+        w.cw_notes = Gtk.Button()
+        w.cw_notes.add(row)
+        w.cw_notes.set_relief(Gtk.ReliefStyle.NONE)
+        w.cw_notes.set_focus_on_click(False)
+        w.cw_notes.get_style_context().add_class("cw-notes")
+        w.cw_notes.connect("clicked", lambda *_: self.open_notes(w.cw_tab))
+        return w.cw_notes
+
+    @staticmethod
+    def _update_notes(w, info: dict):
+        w.cw_notes.set_no_show_all(not info["notes"])
+        if info["notes"]:
+            w.cw_notes.show_all()
+        else:
+            w.cw_notes.hide()
+        if w.cw_notes_text.get_text() != info["notes"]:
+            w.cw_notes_text.set_text(info["notes"])
+        w.cw_notes_mark.set_text("☐" if info["notes_todo"] else "✎")
+        w.cw_notes.set_tooltip_text(info["notes_tip"] or None)
 
     @staticmethod
     def _app_tip(app: dict) -> str:
