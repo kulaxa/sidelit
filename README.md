@@ -116,7 +116,8 @@ missing.
   [write one down](docs/config.md#templates).
 - **Notes on a workspace.** Right-click its card → **Notes…** for a small Markdown window:
   `- [ ] ` starts a to-do, a click on its box ticks it, and it saves as you type. The card's
-  foot shows the next open to-do; the notes come back with the workspace from History.
+  foot shows their title and how many to-dos are done; the notes come back with the workspace
+  from History.
 - **Links open where you are.** `sidelit open URL` sends a link to the browser window on your
   workspace, not to whichever window the browser used last.
 - **Why did that happen?** Every decision is journaled: `sidelit why Home` says what was kept,

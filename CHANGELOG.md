@@ -7,7 +7,8 @@ update. The reasoning belongs in the commit message.
 ## [Unreleased]
 
 - Each workspace can keep notes: right-click its card → **Notes…** opens a small Markdown window
-  where `- [ ] ` starts a to-do you tick by clicking its box. The card shows the next open to-do.
+  where `- [ ] ` starts a to-do you tick by clicking its box. The card shows the notes' title (their
+  first line) and how many to-dos are done.
 
 ## [0.12.4] - 2026-11-11
 
