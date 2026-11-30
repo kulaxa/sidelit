@@ -563,8 +563,14 @@ def tab_info(tab: dict, item: dict | None = None) -> dict:
             "path": home_path(cwd), "closed": closed, "boxes": boxes, "apps": apps, "tip": tip,
             "head": not item and (not closed or bool(tab.get("name")) or not boxes),
             "notes": notes_line, "notes_title": notes_title, "notes_tip": notes_tip,
-            "notes_todo": bool(notes_line) and notes.todos(tab.get("notes") or "")[0] > 0,
+            "notes_mark": notes_mark(tab.get("notes") or ""),
             "apps_below": not item and not closed and not boxes}
+
+
+def notes_mark(text: str) -> str:
+    """The mark before a card's notes line: to-dos open, all done, or notes without to-dos."""
+    left, done = notes.todos(text)
+    return "☐" if left else "☑" if done else "✎"
 
 
 def tab_classes(tab: dict, info: dict, attention: bool) -> list[tuple[str, bool]]:

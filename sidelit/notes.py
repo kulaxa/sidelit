@@ -40,22 +40,21 @@ def title(text: str) -> str:
 
 
 def summary(text: str) -> tuple[str, str, str]:
-    """What a card shows of its notes: (their title, the line under it, the tooltip). The line
-    is the first open to-do and how many more there are; with none open, the first line after
-    the title (the title alone when that is all). ("", "", "") for none."""
+    """What a card shows of its notes: (their title, the line under it, the tooltip). With
+    to-dos, the line is how many are done ("2 / 6 done": a to-do's own text, cut to the
+    sidebar's width, said little); without, the first line after the title (the title alone
+    when that is all). ("", "", "") for none."""
     lines = (text or "").splitlines()
     if not any(line.strip() for line in lines):
         return "", "", ""
     head = title(text)
     left, done = todos(text)
-    if left:
-        first = next(plain(m.group(4)) for m in map(TODO.match, lines) if m and m.group(2) == " ")
-        line = f"{first or 'to-do'}" + (f"  +{left - 1}" if left > 1 else "")
-        tip = f"{left} to do, {done} done" if done else f"{left} to do"
+    if left or done:
+        line = f"{done} / {left + done} done"
+        tip = (f"{left} to do, {done} done" if done else f"{left} to do") if left else "all done"
     else:
         rest = [plain(x) for x in lines if plain(x)][1 if head else 0:]
-        line = rest[0] if rest else ("" if head else "Notes")
-        tip = f"all {done} done" if done else ""
+        line, tip = rest[0] if rest else ("" if head else "Notes"), ""
     return head, line, "Notes" + (f": {tip}" if tip else "") + " · click to open"
 
 

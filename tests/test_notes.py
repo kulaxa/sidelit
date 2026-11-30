@@ -32,15 +32,15 @@ class NotesText(unittest.TestCase):
 
     def test_a_card_shows_the_title_and_the_next_todo_and_how_many_more(self):
         head, line, tip = notes.summary(TEXT)
-        self.assertEqual((head, line), ("Release", "write the changelog  +1"))
-        self.assertEqual(notes.summary("TODO 30.11\n\n- [ ] a")[:2], ("TODO 30.11", "a"))  # (a plain first line too)
-        self.assertEqual(notes.summary("- [ ] a\n- [ ] b")[:2], ("", "a  +1"))  # (a list has no title)
+        self.assertEqual((head, line), ("Release", "1 / 3 done"))
+        self.assertEqual(notes.summary("TODO 30.11\n\n- [ ] a")[:2], ("TODO 30.11", "0 / 1 done"))  # (a plain first line too)
+        self.assertEqual(notes.summary("- [ ] a\n- [ ] b")[:2], ("", "0 / 2 done"))  # (a list has no title)
         self.assertEqual(tip, "Notes: 2 to do, 1 done · click to open")
 
     def test_with_nothing_open_the_first_line(self):
-        self.assertEqual(notes.summary("\n## Ideas\n- [x] one\nmore"), ("Ideas", "one", "Notes: all 1 done · click to open"))
+        self.assertEqual(notes.summary("\n## Ideas\n- [x] one\nmore"), ("Ideas", "1 / 1 done", "Notes: all done · click to open"))
         self.assertEqual(notes.summary("just a title")[:2], ("just a title", ""))
-        self.assertEqual(notes.summary("- [x] one")[:2], ("", "one"))
+        self.assertEqual(notes.summary("# Ideas\n- one\n- two")[:2], ("Ideas", "one"))  # (no to-dos: the next line)
         self.assertEqual(notes.summary("  \n\n"), ("", "", ""))
 
     def test_ticking_and_unticking(self):
@@ -120,8 +120,9 @@ class NotesCommand(unittest.TestCase):
 class NotesOnTheCard(unittest.TestCase):
     def test_a_card_with_notes_has_a_line_for_them(self):
         info = sidebar_common.tab_info({"space": 1, "ws": "w1", "notes": TEXT})
-        self.assertEqual((info["notes_title"], info["notes"]), ("Release", "write the changelog  +1"))
-        self.assertTrue(info["notes_todo"])
+        self.assertEqual((info["notes_title"], info["notes"], info["notes_mark"]), ("Release", "1 / 3 done", "☐"))
+        self.assertEqual(sidebar_common.notes_mark("- [x] a"), "☑")
+        self.assertEqual(sidebar_common.notes_mark("text"), "✎")
         self.assertEqual(sidebar_common.tab_info({"space": 1})["notes"], "")
 
     def test_a_change_in_the_notes_alone_redraws_the_card(self):

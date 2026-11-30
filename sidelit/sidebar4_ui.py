@@ -1789,7 +1789,7 @@ class Sidebar(Gtk.Window, SidebarLogic):
             w.cw_notes_title.set_text(info["notes_title"])
         if w.cw_notes_text.get_text() != info["notes"]:
             w.cw_notes_text.set_text(info["notes"])
-        w.cw_notes_mark.set_text("☐" if info["notes_todo"] else "✎")
+        w.cw_notes_mark.set_text(info["notes_mark"])
         w.cw_notes.set_tooltip_text(info["notes_tip"] or None)
 
     def _card_head(self, w, info: dict, apps: Gtk.Widget | None) -> Gtk.Label:
