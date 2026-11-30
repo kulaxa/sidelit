@@ -4,7 +4,7 @@ Entries are a line or two: what changed and what to expect from it. These are
 what a release page shows, so write them for whoever is deciding whether to
 update. The reasoning belongs in the commit message.
 
-## [Unreleased]
+## [0.13.0] - 2026-11-30
 
 - Each workspace can keep notes: right-click its card → **Notes…** opens a small Markdown window
   where `- [ ] ` starts a to-do you tick by clicking its box. The card shows the notes' title (their
